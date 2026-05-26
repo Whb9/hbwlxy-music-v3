@@ -1,9 +1,9 @@
-// src/pages/api/upload.ts
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { verifySession } from '@/lib/auth';
 import formidable from 'formidable';
-import fs from 'fs';
 import path from 'path';
+import type { FileStore } from '@/lib/storage/types';
+import { LocalFileStore } from '@/lib/storage/local';
 
 export const config = {
   api: {
@@ -11,10 +11,18 @@ export const config = {
   },
 };
 
-const UPLOAD_DIR = path.join(process.cwd(), 'public', 'uploads');
+let _fileStore: FileStore | undefined;
 
-if (!fs.existsSync(UPLOAD_DIR)) {
-  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+function getFileStore(): FileStore {
+  if (!_fileStore) {
+    if (process.env.FILE_STORAGE_BACKEND === 'cos') {
+      const { COSFileStore } = require('@/lib/storage/cos');
+      _fileStore = new COSFileStore();
+    } else {
+      _fileStore = new LocalFileStore();
+    }
+  }
+  return _fileStore!;
 }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -27,22 +35,23 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   const form = formidable({
-    uploadDir: UPLOAD_DIR,
-    keepExtensions: true,
-    maxFileSize: 200 * 1024 * 1024, // 200MB
+    maxFileSize: 200 * 1024 * 1024,
   });
 
   try {
     const [, files] = await form.parse(req);
+    const store = getFileStore();
     const uploaded: string[] = [];
 
     for (const key in files) {
       const fileList = files[key];
       if (!fileList) continue;
       for (const file of fileList) {
-        if (file.newFilename) {
-          uploaded.push(`/uploads/${file.newFilename}`);
-        }
+        const name = file.newFilename || file.originalFilename || `file-${Date.now()}`;
+        const ext = path.extname(file.originalFilename || '');
+        const fileName = name.includes(ext) ? name : name + ext;
+        const url = await store.save(file.filepath, fileName);
+        uploaded.push(url);
       }
     }
 

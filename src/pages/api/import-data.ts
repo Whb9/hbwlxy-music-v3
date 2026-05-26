@@ -84,7 +84,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(400).json({ error: '不支持的文件格式，请使用 JSON、CSV 或 Excel 文件' });
     }
 
-    const data = readSiteData();
+    const data = await readSiteData();
 
     if (type === 'teachers') {
       const imported = rowsToTeachers(rows);
@@ -99,7 +99,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       data.courses = Array.from(map.values());
     }
 
-    writeSiteData(data);
+    await writeSiteData(data);
     fs.unlinkSync(file.filepath);
     return res.status(200).json({ success: true, count: rows.length });
   } catch (err) {

@@ -41,7 +41,7 @@ export default function AdminPage({ authenticated, initialData }: AdminPageProps
 
 export const getServerSideProps: GetServerSideProps = async (context) => {
   const authenticated = verifySession(context.req);
-  const initialData = authenticated ? readSiteData() : null;
+  const initialData = authenticated ? await readSiteData() : null;
 
   return {
     props: {

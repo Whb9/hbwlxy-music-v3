@@ -1,20 +1,25 @@
-// src/lib/data.ts
-import fs from 'fs';
-import path from 'path';
 import type { SiteData } from '@/types';
+import type { SiteDataStore } from './storage/types';
+import { LocalSiteDataStore } from './storage/local';
 
-const DATA_FILE = path.join(process.cwd(), 'data', 'site.json');
+let _store: SiteDataStore | null = null;
 
-export function readSiteData(): SiteData {
-  try {
-    const raw = fs.readFileSync(DATA_FILE, 'utf-8');
-    return JSON.parse(raw) as SiteData;
-  } catch {
-    throw new Error('无法读取数据文件 data/site.json');
+function getStore(): SiteDataStore {
+  if (!_store) {
+    if (process.env.STORAGE_BACKEND === 'kv') {
+      const { KVSiteDataStore } = require('./storage/kv');
+      _store = new KVSiteDataStore();
+    } else {
+      _store = new LocalSiteDataStore();
+    }
   }
+  return _store!;
 }
 
-export function writeSiteData(data: SiteData): void {
-  const json = JSON.stringify(data, null, 2);
-  fs.writeFileSync(DATA_FILE, json, 'utf-8');
+export async function readSiteData(): Promise<SiteData> {
+  return getStore().read();
+}
+
+export async function writeSiteData(data: SiteData): Promise<void> {
+  return getStore().write(data);
 }

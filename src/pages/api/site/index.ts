@@ -3,10 +3,10 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { verifySession } from '@/lib/auth';
 import { readSiteData, writeSiteData } from '@/lib/data';
 
-export default function handler(req: NextApiRequest, res: NextApiResponse) {
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method === 'GET') {
     try {
-      const data = readSiteData();
+      const data = await readSiteData();
       return res.status(200).json(data);
     } catch (err) {
       return res.status(500).json({ error: String(err) });
@@ -18,7 +18,7 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
       return res.status(401).json({ error: '未授权，请先登录' });
     }
     try {
-      writeSiteData(req.body);
+      await writeSiteData(req.body);
       return res.status(200).json({ success: true });
     } catch (err) {
       return res.status(500).json({ error: String(err) });
