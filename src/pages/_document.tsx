@@ -6,7 +6,6 @@ export default function Document() {
     <Html lang="zh-CN">
       <Head>
         <meta charSet="utf-8" />
-        <link rel="icon" href="/favicon.ico" />
       </Head>
       <body>
         <Main />
