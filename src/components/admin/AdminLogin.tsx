@@ -63,7 +63,7 @@ export default function AdminLogin({ onLogin }: AdminLoginProps) {
           </button>
 
           <div style={{ textAlign: 'center', marginTop: '16px' }}>
-            <a href="/course/chorus-conducting" style={{ fontSize: '12px', color: '#888', textDecoration: 'none' }}>
+            <a href="/course/chorus-conducting/" style={{ fontSize: '12px', color: '#888', textDecoration: 'none' }}>
               ← 返回前台页面
             </a>
           </div>

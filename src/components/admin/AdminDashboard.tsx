@@ -59,7 +59,7 @@ export default function AdminDashboard({ initialData, onLogout }: AdminDashboard
           <span style={{ fontSize: '12px', opacity: 0.75 }}>湖北文理学院 音乐与舞蹈学院</span>
         </div>
         <div style={{ display: 'flex', gap: '10px' }}>
-          <a href="/course/chorus-conducting" target="_blank" style={{ color: 'rgba(255,255,255,0.8)', fontSize: '12px', textDecoration: 'none', border: '1px solid rgba(255,255,255,0.3)', padding: '3px 10px', borderRadius: '3px' }}>
+          <a href="/course/chorus-conducting/" target="_blank" style={{ color: 'rgba(255,255,255,0.8)', fontSize: '12px', textDecoration: 'none', border: '1px solid rgba(255,255,255,0.3)', padding: '3px 10px', borderRadius: '3px' }}>
             查看前台 ↗
           </a>
           <button onClick={handleLogout} style={{ color: 'rgba(255,255,255,0.8)', fontSize: '12px', background: 'none', border: '1px solid rgba(255,255,255,0.3)', padding: '3px 10px', borderRadius: '3px', cursor: 'pointer' }}>

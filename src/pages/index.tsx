@@ -5,7 +5,7 @@ export default function Home() {
   return (
     <>
       <Head>
-        <meta httpEquiv="refresh" content="0;url=/course/chorus-conducting" />
+        <meta httpEquiv="refresh" content="0;url=/course/chorus-conducting/" />
       </Head>
       <div style={{
         display: 'flex',
@@ -20,7 +20,7 @@ export default function Home() {
             正在跳转到课程页面...
           </p>
           <a
-            href="/course/chorus-conducting"
+            href="/course/chorus-conducting/"
             style={{
               display: 'inline-block',
               background: '#008c8c',

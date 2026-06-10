@@ -50,7 +50,7 @@ export default function TeacherPage({ buildTimeData, teacherId }: TeacherPagePro
         {/* Breadcrumb */}
         <div style={{ background: '#f0f0f0', borderBottom: '1px solid #e5e7eb', padding: '6px 0' }}>
           <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 24px', fontSize: '13px', color: '#888' }}>
-            <a href="/course/chorus-conducting" style={{ color: TEAL }}>首页</a>
+            <a href="/course/chorus-conducting/" style={{ color: TEAL }}>首页</a>
             <span style={{ margin: '0 6px' }}>›</span>
             <span>师资队伍</span>
             <span style={{ margin: '0 6px' }}>›</span>
