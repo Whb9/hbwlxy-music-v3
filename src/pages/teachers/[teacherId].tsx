@@ -1,20 +1,32 @@
 // src/pages/teachers/[teacherId].tsx
-import type { GetServerSideProps } from 'next';
+import type { GetStaticProps, GetStaticPaths } from 'next';
 import Head from 'next/head';
+import { useState, useEffect } from 'react';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
-import { readSiteData } from '@/lib/data';
+import { getBuildTimeData, readSiteData } from '@/lib/client-data';
 import type { SiteData, Teacher } from '@/types';
 
 const TEAL = '#008c8c';
 
 interface TeacherPageProps {
-  siteData: SiteData;
-  teacher: Teacher;
+  buildTimeData: SiteData;
+  teacherId: string;
 }
 
-export default function TeacherPage({ siteData, teacher }: TeacherPageProps) {
-  const { site, teachers } = siteData;
+export default function TeacherPage({ buildTimeData, teacherId }: TeacherPageProps) {
+  const [siteData, setSiteData] = useState<SiteData>(buildTimeData);
+
+  useEffect(() => {
+    setSiteData(readSiteData());
+  }, []);
+
+  const { site } = siteData;
+  const teacher = siteData.teachers.find(t => t.id === teacherId);
+
+  if (!teacher) {
+    return <div style={{ padding: 40, textAlign: 'center', color: '#888' }}>教师未找到</div>;
+  }
 
   return (
     <>
@@ -53,7 +65,7 @@ export default function TeacherPage({ siteData, teacher }: TeacherPageProps) {
             <div style={{ background: TEAL, color: '#fff', textAlign: 'center', padding: '10px', fontSize: '14px', fontWeight: 'bold' }}>
               师资队伍
             </div>
-            {teachers.map(t => (
+            {siteData.teachers.map(t => (
               <a
                 key={t.id}
                 href={`/teachers/${t.id}`}
@@ -107,10 +119,14 @@ export default function TeacherPage({ siteData, teacher }: TeacherPageProps) {
   );
 }
 
-export const getServerSideProps: GetServerSideProps = async (context) => {
+export const getStaticPaths: GetStaticPaths = async () => {
+  const data = getBuildTimeData();
+  const paths = data.teachers.map(t => ({ params: { teacherId: t.id } }));
+  return { paths, fallback: false };
+};
+
+export const getStaticProps: GetStaticProps<TeacherPageProps> = async (context) => {
   const { teacherId } = context.params as { teacherId: string };
-  const siteData = await readSiteData();
-  const teacher = siteData.teachers.find(t => t.id === teacherId);
-  if (!teacher) return { notFound: true };
-  return { props: { siteData, teacher } };
+  const buildTimeData = getBuildTimeData();
+  return { props: { buildTimeData, teacherId } };
 };

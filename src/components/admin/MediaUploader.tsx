@@ -1,13 +1,7 @@
-// src/components/admin/MediaUploader.tsx
-import React, { useState, useRef } from 'react';
+// src/components/admin/MediaUploader.tsx — Client-side media management
+// No server upload — uses external URL input or base64 embedding for small images
+import React, { useState } from 'react';
 import type { Course } from '@/types';
-
-interface UploadedFile {
-  name: string;
-  path: string;
-  type: 'image' | 'video';
-  applied: boolean;
-}
 
 interface MediaUploaderProps {
   courses: Course[];
@@ -21,113 +15,103 @@ const SECTION_LABELS: Record<string, string> = {
   practice: '曲目练习',
 };
 
+function isImage(name: string) {
+  return /\.(jpg|jpeg|png|gif|webp|svg)$/i.test(name);
+}
+
+function isVideo(name: string) {
+  return /\.(mp4|mov|avi|webm)$/i.test(name);
+}
+
 export default function MediaUploader({ courses, onCoursesChange }: MediaUploaderProps) {
-  const [files, setFiles] = useState<UploadedFile[]>([]);
-  const [uploading, setUploading] = useState(false);
+  const [url, setUrl] = useState('');
+  const [fileName, setFileName] = useState('');
+  const [targetCourseId, setTargetCourseId] = useState(courses[0]?.id ?? '');
+  const [targetChapterId, setTargetChapterId] = useState(courses[0]?.chapters[0]?.id ?? '');
+  const [targetSection, setTargetSection] = useState('requirements');
+  const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
-  const [successMsg, setSuccessMsg] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [fileMode, setFileMode] = useState<'url' | 'base64'>('url');
+  const [base64Name, setBase64Name] = useState('');
 
-  const [selections, setSelections] = useState<Record<string, {
-    courseId: string;
-    chapterId: string;
-    section: string;
-  }>>({});
-
-  const isImage = (name: string) =>
-    /\.(jpg|jpeg|png|gif|webp|svg)$/i.test(name);
-
-  const handleUpload = async (fileList: FileList) => {
-    setUploading(true);
+  const handleUrlAdd = () => {
     setError('');
+    setMsg('');
+    if (!url.trim()) { setError('请输入媒体链接'); return; }
+    if (!targetCourseId || !targetChapterId) { setError('请选择目标课程和章节'); return; }
 
-    try {
-      const form = new FormData();
-      Array.from(fileList).forEach((f) => form.append('file', f));
+    const name = fileName.trim() || url.split('/').pop()?.split('?')[0] || 'file';
+    const fileType: 'image' | 'video' = isVideo(name) ? 'video' : 'image';
 
-      const res = await fetch('/api/upload', { method: 'POST', body: form });
-      const data = await res.json() as { files?: string[]; error?: string };
-
-      if (!res.ok) throw new Error(data.error ?? '上传失败');
-
-      const newFiles: UploadedFile[] = (data.files ?? []).map((filePath) => ({
-        name: filePath.split('/').pop() ?? filePath,
-        path: filePath,
-        type: isImage(filePath) ? 'image' : 'video',
-        applied: false,
-      }));
-
-      setFiles((prev) => [...newFiles, ...prev]);
-
-      const newSelections: Record<string, { courseId: string; chapterId: string; section: string }> = {};
-      for (const f of newFiles) {
-        const firstCourse = courses[0];
-        newSelections[f.path] = {
-          courseId: firstCourse?.id ?? '',
-          chapterId: firstCourse?.chapters[0]?.id ?? '',
-          section: 'requirements',
-        };
-      }
-      setSelections((prev) => ({ ...newSelections, ...prev }));
-    } catch (err) {
-      setError(String(err));
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const handleSelectionChange = (filePath: string, field: string, value: string) => {
-    setSelections((prev) => ({
-      ...prev,
-      [filePath]: {
-        ...prev[filePath],
-        [field]: value,
-      },
-    }));
-  };
-
-  const applyToChapter = (filePath: string) => {
-    const sel = selections[filePath];
-    if (!sel || !sel.courseId || !sel.chapterId) return;
-
-    const file = files.find((f) => f.path === filePath);
-    if (!file) return;
-
-    const updated = courses.map((course) => {
-      if (course.id !== sel.courseId) return course;
+    const updated = courses.map(course => {
+      if (course.id !== targetCourseId) return course;
       return {
         ...course,
-        chapters: course.chapters.map((ch) => {
-          if (ch.id !== sel.chapterId) return ch;
-          if (file.type === 'image') {
-            return { ...ch, images: [...ch.images, filePath] };
+        chapters: course.chapters.map(ch => {
+          if (ch.id !== targetChapterId) return ch;
+          if (fileType === 'image') {
+            return { ...ch, images: [...ch.images, url.trim()] };
           } else {
-            return { ...ch, videos: [...ch.videos, filePath] };
+            return { ...ch, videos: [...ch.videos, url.trim()] };
           }
         }),
       };
     });
-
     onCoursesChange(updated);
-
-    setFiles((prev) =>
-      prev.map((f) => (f.path === filePath ? { ...f, applied: true } : f))
-    );
-
-    const courseName = courses.find((c) => c.id === sel.courseId)?.name ?? '';
-    const chapterTitle = courses
-      .find((c) => c.id === sel.courseId)
-      ?.chapters.find((ch) => ch.id === sel.chapterId)?.title ?? '';
-    setSuccessMsg(`已添加到「${courseName}」→「${chapterTitle}」→「${SECTION_LABELS[sel.section]}」`);
-    setTimeout(() => setSuccessMsg(''), 4000);
+    setMsg(`已添加到「${courses.find(c => c.id === targetCourseId)?.name ?? ''}」→「${SECTION_LABELS[targetSection]}」`);
+    setUrl('');
+    setFileName('');
+    setTimeout(() => setMsg(''), 4000);
   };
 
-  const courseOptions = courses.map((c) => ({ value: c.id, label: c.name }));
+  const handleBase64File = (fileList: FileList | null) => {
+    setError('');
+    setMsg('');
+    if (!fileList?.length) return;
+    if (!targetCourseId || !targetChapterId) { setError('请选择目标课程和章节'); return; }
 
-  const getChapterOptions = (courseId: string) => {
-    const course = courses.find((c) => c.id === courseId);
-    return (course?.chapters ?? []).map((ch) => ({ value: ch.id, label: ch.title }));
+    const file = fileList[0];
+    setBase64Name(file.name);
+
+    // Warn for large files
+    if (file.size > 5 * 1024 * 1024) {
+      setError('⚠ 文件超过 5MB，建议使用外部 URL 代替（嵌在 JSON 中会导致数据过大）');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = reader.result as string;
+      const name = file.name;
+      const fileType: 'image' | 'video' = isVideo(name) ? 'video' : 'image';
+
+      const updated = courses.map(course => {
+        if (course.id !== targetCourseId) return course;
+        return {
+          ...course,
+          chapters: course.chapters.map(ch => {
+            if (ch.id !== targetChapterId) return ch;
+            if (fileType === 'image') {
+              return { ...ch, images: [...ch.images, dataUrl] };
+            } else {
+              return { ...ch, videos: [...ch.videos, dataUrl] };
+            }
+          }),
+        };
+      });
+      onCoursesChange(updated);
+      setMsg(`已嵌入「${name}」→「${SECTION_LABELS[targetSection]}」（记得保存！）`);
+      setBase64Name('');
+      setTimeout(() => setMsg(''), 6000);
+    };
+    reader.onerror = () => setError('读取文件失败');
+    reader.readAsDataURL(file);
   };
+
+  const courseOptions = courses.map(c => ({ value: c.id, label: c.name }));
+  const chapterOptions = courses
+    .find(c => c.id === targetCourseId)?.chapters
+    .map(ch => ({ value: ch.id, label: ch.title })) ?? [];
 
   const sectionOptions = [
     { value: 'requirements', label: '教学要求' },
@@ -136,186 +120,137 @@ export default function MediaUploader({ courses, onCoursesChange }: MediaUploade
     { value: 'practice', label: '曲目练习' },
   ];
 
+  const selectTarget = (
+    <div className="grid grid-cols-3 gap-3 mb-4">
+      <div>
+        <label className="block text-xs font-medium text-gray-600 mb-1">选择课程</label>
+        <select className="admin-input text-sm py-1.5" value={targetCourseId} onChange={e => {
+          setTargetCourseId(e.target.value);
+          const newChapters = courses.find(c => c.id === e.target.value)?.chapters;
+          setTargetChapterId(newChapters?.[0]?.id ?? '');
+        }}>
+          {courseOptions.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+        </select>
+      </div>
+      <div>
+        <label className="block text-xs font-medium text-gray-600 mb-1">选择章节</label>
+        <select className="admin-input text-sm py-1.5" value={targetChapterId} onChange={e => setTargetChapterId(e.target.value)}>
+          {chapterOptions.map(ch => <option key={ch.value} value={ch.value}>{ch.label}</option>)}
+        </select>
+      </div>
+      <div>
+        <label className="block text-xs font-medium text-gray-600 mb-1">选择模块</label>
+        <select className="admin-input text-sm py-1.5" value={targetSection} onChange={e => setTargetSection(e.target.value)}>
+          {sectionOptions.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+        </select>
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-5">
-      {/* Header */}
       <div className="border-b pb-3" style={{ borderColor: '#008c8c' }}>
         <h2 className="text-base font-bold text-gray-800">素材管理</h2>
         <p className="text-xs text-gray-500 mt-1.5 leading-relaxed">
-          上传图片和视频素材，选择对应的课程章节后自动关联到章节中
+          通过外部 URL 引用媒体文件，或嵌入小图片（＜5MB）为 base64
         </p>
       </div>
 
-      {/* Upload area */}
-      <div
-        className="border-2 border-dashed border-gray-300 rounded-lg p-10 text-center cursor-pointer hover:border-teal-400 hover:bg-teal-50/30 transition-colors"
-        onClick={() => inputRef.current?.click()}
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          if (e.dataTransfer.files.length > 0) handleUpload(e.dataTransfer.files);
-        }}
-      >
-        <input
-          ref={inputRef}
-          type="file"
-          multiple
-          accept="image/*,video/*"
-          className="hidden"
-          onChange={(e) => { if (e.target.files?.length) handleUpload(e.target.files); }}
-        />
-        <div className="text-3xl mb-2">📁</div>
-        <div className="text-sm text-gray-600 font-medium">
-          {uploading ? '上传中，请稍候...' : '点击选择文件 或 拖放文件到此处'}
-        </div>
-        <div className="text-xs text-gray-400 mt-1.5">
-          支持 JPG / PNG / GIF / WebP / MP4 / AVI / MOV 格式
-        </div>
+      {selectTarget}
+
+      {/* Mode toggle */}
+      <div className="flex gap-2">
+        {([
+          { k: 'url' as const, l: '🔗 外部 URL' },
+          { k: 'base64' as const, l: '📁 本地图片' },
+        ]).map(m => (
+          <button
+            key={m.k}
+            onClick={() => { setFileMode(m.k); setError(''); setMsg(''); }}
+            style={{
+              padding: '6px 16px', borderRadius: '4px', border: fileMode === m.k ? `2px solid ${'#008c8c'}` : '1px solid #d1d5db',
+              background: fileMode === m.k ? '#e6f5f5' : '#fff', color: fileMode === m.k ? '#008c8c' : '#555',
+              fontSize: '13px', cursor: 'pointer', fontWeight: fileMode === m.k ? 'bold' : 'normal',
+            }}
+          >
+            {m.l}
+          </button>
+        ))}
       </div>
 
+      {/* URL input */}
+      {fileMode === 'url' && (
+        <div>
+          <div className="flex gap-2 mb-2">
+            <input
+              className="admin-input flex-1"
+              placeholder="https://example.com/image.jpg 或 /uploads/photo.mp4"
+              value={url}
+              onChange={e => setUrl(e.target.value)}
+            />
+            <input
+              className="admin-input" style={{ width: '160px' }}
+              placeholder="显示名称（可选）"
+              value={fileName}
+              onChange={e => setFileName(e.target.value)}
+            />
+          </div>
+          <button
+            onClick={handleUrlAdd}
+            style={{ background: '#008c8c', color: '#fff', border: 'none', padding: '6px 20px', borderRadius: '4px', fontSize: '13px', cursor: 'pointer', fontWeight: 'bold' }}
+          >
+            添加到章节
+          </button>
+          <p className="text-xs text-gray-400 mt-1">推荐：将文件上传到图床或 CDN，粘贴 URL 即可引用</p>
+        </div>
+      )}
+
+      {/* Base64 file input */}
+      {fileMode === 'base64' && (
+        <div>
+          <div
+            className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center cursor-pointer hover:border-teal-400 hover:bg-teal-50/30 transition-colors"
+            onClick={() => document.getElementById('base64-file-input')?.click()}
+            onDragOver={e => e.preventDefault()}
+            onDrop={e => {
+              e.preventDefault();
+              handleBase64File(e.dataTransfer.files);
+            }}
+          >
+            <input
+              id="base64-file-input"
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={e => { handleBase64File(e.target.files); }}
+            />
+            <div className="text-2xl mb-1">📁</div>
+            <div className="text-sm text-gray-600">{base64Name ? `已选择: ${base64Name}` : '点击选择图片 或 拖放图片到此处'}</div>
+            <div className="text-xs text-gray-400 mt-1">仅支持图片 · 文件需小于 5MB</div>
+          </div>
+          <p className="text-xs text-amber-600 mt-1">⚠ 注意：图片会嵌入到 JSON 数据中，会使数据文件变大。正式使用建议用外部 URL 方式。</p>
+        </div>
+      )}
+
       {error && (
-        <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded px-3 py-2.5">
-          {error}
-        </div>
+        <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded px-3 py-2.5">{error}</div>
       )}
-
-      {successMsg && (
+      {msg && (
         <div className="text-sm text-green-600 bg-green-50 border border-green-200 rounded px-3 py-2.5 flex items-center gap-1.5">
-          <span className="text-base">✓</span>
-          {successMsg}
+          <span className="text-base">✓</span> {msg}
         </div>
       )}
 
-      {/* File list */}
-      {files.length > 0 && (
-        <div className="space-y-3">
-          <h3 className="text-sm font-bold text-gray-700">
-            已上传文件
-            <span className="text-xs text-gray-400 font-normal ml-2">（刷新页面后列表消失，请及时关联到章节并保存）</span>
-          </h3>
-
-          {files.map((file) => {
-            const sel = selections[file.path];
-            const chapterOptions = sel ? getChapterOptions(sel.courseId) : [];
-            const validChapter = sel && chapterOptions.some((ch) => ch.value === sel.chapterId);
-
-            return (
-              <div key={file.path} className="border border-gray-200 rounded-lg p-4 bg-white">
-                {/* Top row: preview + file info */}
-                <div className="flex items-start gap-3 mb-3">
-                  <div className="flex-shrink-0">
-                    {file.type === 'image' ? (
-                      <img src={file.path} alt={file.name} className="w-16 h-14 object-cover rounded border" />
-                    ) : (
-                      <div className="w-16 h-14 flex items-center justify-center bg-gray-100 rounded border text-xl">🎬</div>
-                    )}
-                  </div>
-
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm text-gray-800 font-medium truncate">{file.name}</span>
-                      <span className={`text-xs px-1.5 py-0.5 rounded font-medium flex-shrink-0 ${file.type === 'image' ? 'bg-blue-50 text-blue-600' : 'bg-purple-50 text-purple-600'}`}>
-                        {file.type === 'image' ? '图片' : '视频'}
-                      </span>
-                      {file.applied && (
-                        <span className="text-xs px-1.5 py-0.5 rounded font-medium flex-shrink-0 bg-green-50 text-green-600">已关联</span>
-                      )}
-                    </div>
-                    <div className="text-xs text-gray-400 mt-0.5 font-mono truncate">{file.path}</div>
-                  </div>
-                </div>
-
-                {/* Selectors row */}
-                <div className="grid grid-cols-3 gap-3 mb-3">
-                  <div>
-                    <label className="text-xs text-gray-500 mb-1 block font-medium">选择课程</label>
-                    <select
-                      className="admin-input text-sm py-1.5"
-                      value={sel?.courseId ?? ''}
-                      onChange={(e) => {
-                        const courseId = e.target.value;
-                        handleSelectionChange(file.path, 'courseId', courseId);
-                        const newChapters = getChapterOptions(courseId);
-                        handleSelectionChange(file.path, 'chapterId', newChapters[0]?.value ?? '');
-                      }}
-                    >
-                      <option value="" disabled>请选择课程</option>
-                      {courseOptions.map((c) => (
-                        <option key={c.value} value={c.value}>{c.label}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="text-xs text-gray-500 mb-1 block font-medium">选择章节</label>
-                    <select
-                      className="admin-input text-sm py-1.5"
-                      value={validChapter ? sel.chapterId : ''}
-                      onChange={(e) => handleSelectionChange(file.path, 'chapterId', e.target.value)}
-                    >
-                      <option value="" disabled>请选择章节</option>
-                      {chapterOptions.map((ch) => (
-                        <option key={ch.value} value={ch.value}>{ch.label}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="text-xs text-gray-500 mb-1 block font-medium">选择模块</label>
-                    <select
-                      className="admin-input text-sm py-1.5"
-                      value={sel?.section ?? 'requirements'}
-                      onChange={(e) => handleSelectionChange(file.path, 'section', e.target.value)}
-                    >
-                      {sectionOptions.map((s) => (
-                        <option key={s.value} value={s.value}>{s.label}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {/* Action row */}
-                <div className="flex items-center gap-3">
-                  <button
-                    onClick={() => applyToChapter(file.path)}
-                    disabled={file.applied || !sel?.courseId || !sel?.chapterId}
-                    className={`text-xs px-4 py-1.5 rounded font-medium transition-colors ${
-                      file.applied
-                        ? 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200'
-                        : 'text-white hover:opacity-90'
-                    }`}
-                    style={file.applied ? {} : { backgroundColor: '#008c8c' }}
-                  >
-                    {file.applied ? '已关联' : '关联到章节'}
-                  </button>
-                  {file.applied ? (
-                    <span className="text-xs text-green-600">
-                      已添加到 {SECTION_LABELS[sel?.section ?? 'requirements']} 模块
-                    </span>
-                  ) : (
-                    <span className="text-xs text-gray-400">
-                      将添加到：{SECTION_LABELS[sel?.section ?? 'requirements']} 模块
-                    </span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Usage guide */}
-      {files.length === 0 && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-          <div className="text-sm font-medium text-blue-800 mb-2">使用说明</div>
-          <ol className="text-sm text-blue-700 space-y-1.5 ml-5" style={{ listStyleType: 'decimal' }}>
-            <li>上传图片或视频文件</li>
-            <li>选择目标课程、章节和模块（教学要求 / 曲目背景 / 曲目赏析 / 曲目练习）</li>
-            <li>点击「关联到章节」将素材绑定到对应位置</li>
-            <li>点击左侧「保存全部」按钮持久化修改</li>
-          </ol>
-        </div>
-      )}
+      {/* Existing media summary */}
+      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+        <div className="text-sm font-medium text-blue-800 mb-2">使用说明</div>
+        <ol className="text-sm text-blue-700 space-y-1.5 ml-5" style={{ listStyleType: 'decimal' }}>
+          <li>选择目标课程、章节和模块</li>
+          <li>输入外部 URL（推荐）或上传本地图片（5MB 以内）</li>
+          <li>点击「添加到章节」将素材绑定到对应位置</li>
+          <li>点击左侧「保存全部」按钮持久化到本地浏览器</li>
+        </ol>
+      </div>
     </div>
   );
 }

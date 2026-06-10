@@ -1,4 +1,4 @@
-// src/components/admin/AdminDashboard.tsx
+// src/components/admin/AdminDashboard.tsx — Client-side data
 import React, { useState, useCallback } from 'react';
 import type { SiteData } from '@/types';
 import SiteEditor from './SiteEditor';
@@ -6,6 +6,8 @@ import CourseEditor from './CourseEditor';
 import TeacherEditor from './TeacherEditor';
 import MediaUploader from './MediaUploader';
 import ImportExportPanel from './ImportExportPanel';
+import { readSiteData, writeSiteData } from '@/lib/client-data';
+import { logout } from '@/lib/auth';
 
 interface AdminDashboardProps {
   initialData: SiteData;
@@ -20,46 +22,32 @@ const tabs: { key: Tab; label: string; icon: string }[] = [
   { key: 'site',     label: '网站信息', icon: '🏫' },
   { key: 'courses',  label: '课程管理', icon: '📚' },
   { key: 'teachers', label: '教师管理', icon: '👩‍🏫' },
-  { key: 'media',    label: '素材上传', icon: '🖼️' },
+  { key: 'media',    label: '素材管理', icon: '🖼️' },
   { key: 'import',   label: '导入导出', icon: '📦' },
 ];
 
 export default function AdminDashboard({ initialData, onLogout }: AdminDashboardProps) {
   const [data, setData]           = useState<SiteData>(initialData);
   const [activeTab, setActiveTab] = useState<Tab>('site');
-  const [saving, setSaving]       = useState(false);
   const [saveMsg, setSaveMsg]     = useState('');
 
-  const save = async () => {
-    setSaving(true);
-    setSaveMsg('');
+  const save = () => {
     try {
-      const res = await fetch('/api/site', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) {
-        const err = await res.json() as { error?: string };
-        throw new Error(err.error ?? '保存失败');
-      }
+      writeSiteData(data);
       setSaveMsg('✓ 保存成功');
       setTimeout(() => setSaveMsg(''), 3000);
     } catch (err) {
       setSaveMsg(`✗ ${String(err)}`);
-    } finally {
-      setSaving(false);
     }
   };
 
-  const handleLogout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' });
+  const handleLogout = () => {
+    logout();
     onLogout();
   };
 
-  const reloadData = useCallback(async () => {
-    const res = await fetch('/api/site');
-    if (res.ok) setData(await res.json() as SiteData);
+  const reloadData = useCallback(() => {
+    setData(readSiteData());
   }, []);
 
   return (
@@ -110,10 +98,9 @@ export default function AdminDashboard({ initialData, onLogout }: AdminDashboard
           <div style={{ padding: '12px', borderTop: '1px solid #e5e7eb' }}>
             <button
               onClick={save}
-              disabled={saving}
-              style={{ width: '100%', background: TEAL, color: '#fff', border: 'none', padding: '9px', borderRadius: '4px', fontSize: '13px', fontWeight: 'bold', cursor: 'pointer', opacity: saving ? 0.6 : 1 }}
+              style={{ width: '100%', background: TEAL, color: '#fff', border: 'none', padding: '9px', borderRadius: '4px', fontSize: '13px', fontWeight: 'bold', cursor: 'pointer' }}
             >
-              {saving ? '保存中...' : '💾 保存全部'}
+              💾 保存全部
             </button>
             {saveMsg && (
               <div style={{ marginTop: '6px', fontSize: '12px', textAlign: 'center', color: saveMsg.startsWith('✓') ? '#16a34a' : '#dc2626' }}>

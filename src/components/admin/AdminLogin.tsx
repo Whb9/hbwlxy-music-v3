@@ -1,5 +1,6 @@
-// src/components/admin/AdminLogin.tsx
+// src/components/admin/AdminLogin.tsx — Client-side auth
 import React, { useState } from 'react';
+import { login } from '@/lib/auth';
 
 const TEAL = '#008c8c';
 
@@ -10,27 +11,13 @@ interface AdminLoginProps {
 export default function AdminLogin({ onLogin }: AdminLoginProps) {
   const [password, setPassword] = useState('');
   const [error, setError]       = useState('');
-  const [loading, setLoading]   = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-    setError('');
-    try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
-      });
-      if (res.ok) {
-        onLogin();
-      } else {
-        setError('密码错误，请重试');
-      }
-    } catch {
-      setError('网络错误');
-    } finally {
-      setLoading(false);
+    if (login(password)) {
+      onLogin();
+    } else {
+      setError('密码错误，请重试');
     }
   };
 
@@ -70,10 +57,9 @@ export default function AdminLogin({ onLogin }: AdminLoginProps) {
 
           <button
             type="submit"
-            disabled={loading}
-            style={{ width: '100%', background: TEAL, color: '#fff', border: 'none', borderRadius: '4px', padding: '10px', fontSize: '15px', fontWeight: 'bold', cursor: 'pointer', opacity: loading ? 0.7 : 1 }}
+            style={{ width: '100%', background: TEAL, color: '#fff', border: 'none', borderRadius: '4px', padding: '10px', fontSize: '15px', fontWeight: 'bold', cursor: 'pointer' }}
           >
-            {loading ? '登录中...' : '登 录'}
+            登 录
           </button>
 
           <div style={{ textAlign: 'center', marginTop: '16px' }}>

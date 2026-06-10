@@ -1,46 +1,51 @@
-// src/lib/auth.ts
-import crypto from 'crypto';
-import type { IncomingMessage } from 'http';
-import cookie from 'cookie';
+// Client-side auth — replaces server-side cookie/session logic
+// In static export mode, auth is purely client-side via localStorage
 
-const SESSION_COOKIE = 'hbwlxy_session';
-const SECRET = process.env.SESSION_SECRET || 'hbwlxy_default_secret';
+const AUTH_KEY = 'hbwlxy_admin_auth';
 
-export function hashPassword(password: string): string {
-  return crypto
-    .createHmac('sha256', SECRET)
-    .update(password)
-    .digest('hex');
+// Admin password is read from NEXT_PUBLIC_* env var at build time.
+// To change: edit .env.local and set NEXT_PUBLIC_ADMIN_PASSWORD=xxx, then rebuild.
+// The .env.local file is gitignored and never committed.
+const ADMIN_PASSWORD = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || 'hbwlxy123';
+
+export function checkPassword(password: string): boolean {
+  return password === ADMIN_PASSWORD;
 }
 
-export function createSessionToken(password: string): string {
-  return hashPassword(password);
+export function isLoggedIn(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return localStorage.getItem(AUTH_KEY) === '1';
+  } catch {
+    return false;
+  }
 }
 
-export function verifySession(req: IncomingMessage): boolean {
-  const cookieHeader = req.headers.cookie || '';
-  const cookies = cookie.parse(cookieHeader);
-  const sessionToken = cookies[SESSION_COOKIE];
-  if (!sessionToken) return false;
-
-  const adminPassword = process.env.ADMIN_PASSWORD || 'hbwlxy123';
-  const expectedToken = createSessionToken(adminPassword);
-  return sessionToken === expectedToken;
+export function login(password: string): boolean {
+  if (!checkPassword(password)) return false;
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(AUTH_KEY, '1');
+    } catch {
+      // ignore
+    }
+  }
+  return true;
 }
 
-export function getSessionCookie(password: string): string {
-  const token = createSessionToken(password);
-  return cookie.serialize(SESSION_COOKIE, token, {
-    httpOnly: true,
-    path: '/',
-    sameSite: 'lax',
-  });
+export function logout(): void {
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.removeItem(AUTH_KEY);
+    } catch {
+      // ignore
+    }
+  }
 }
 
-export function clearSessionCookie(): string {
-  return cookie.serialize(SESSION_COOKIE, '', {
-    httpOnly: true,
-    path: '/',
-    maxAge: 0,
-  });
+// Keep old export names for backward compat
+export function verifySession(): boolean {
+  return isLoggedIn();
 }
+
+export { ADMIN_PASSWORD };

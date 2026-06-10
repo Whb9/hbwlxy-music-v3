@@ -1,15 +1,10 @@
-// src/pages/index.tsx
-import type { GetServerSideProps } from 'next';
+// src/pages/index.tsx — Static redirect (meta refresh)
+import Head from 'next/head';
 
 export default function Home() {
-  return null;
+  return (
+    <Head>
+      <meta httpEquiv="refresh" content="0;url=/course/chorus-conducting" />
+    </Head>
+  );
 }
-
-export const getServerSideProps: GetServerSideProps = async () => {
-  return {
-    redirect: {
-      destination: '/course/chorus-conducting',
-      permanent: false,
-    },
-  };
-};

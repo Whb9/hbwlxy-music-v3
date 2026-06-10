@@ -1,8 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  output: 'export',
   reactStrictMode: true,
-  serverRuntimeConfig: {
-    dataDir: './data',
+  images: {
+    unoptimized: true,
   },
 };
 

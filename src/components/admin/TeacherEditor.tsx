@@ -43,28 +43,28 @@ export default function TeacherEditor({ teachers, onChange }: TeacherEditorProps
     onChange(updated);
   };
 
-  const handleAvatarUpload = async (idx: number, fileList: FileList | null) => {
+  const handleAvatarUpload = (idx: number, fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
+    const file = fileList[0];
+
+    if (file.size > 2 * 1024 * 1024) {
+      setUploadError('⚠ 头像文件超过 2MB，请压缩后重新上传，或手动输入图片 URL');
+      return;
+    }
+
     setUploading(true);
     setUploadError('');
 
-    try {
-      const form = new FormData();
-      form.append('file', fileList[0]);
-
-      const res = await fetch('/api/upload', { method: 'POST', body: form });
-      const data = await res.json() as { files?: string[]; error?: string };
-
-      if (!res.ok) throw new Error(data.error ?? '上传失败');
-
-      if (data.files && data.files.length > 0) {
-        update(idx, 'avatar', data.files[0]);
-      }
-    } catch (err) {
-      setUploadError(String(err));
-    } finally {
+    const reader = new FileReader();
+    reader.onload = () => {
+      update(idx, 'avatar', reader.result as string);
       setUploading(false);
-    }
+    };
+    reader.onerror = () => {
+      setUploadError('读取文件失败');
+      setUploading(false);
+    };
+    reader.readAsDataURL(file);
   };
 
   return (

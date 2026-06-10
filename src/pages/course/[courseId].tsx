@@ -1,18 +1,17 @@
 // src/pages/course/[courseId].tsx
-import type { GetServerSideProps } from 'next';
+import type { GetStaticProps, GetStaticPaths } from 'next';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useState, useCallback } from 'react';
-import { readSiteData } from '@/lib/data';
+import { useState, useCallback, useEffect } from 'react';
+import { getBuildTimeData, readSiteData } from '@/lib/client-data';
 import type { SiteData, Course, Teacher, Chapter } from '@/types';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 
 interface PageProps {
-  siteData: SiteData;
-  course: Course;
-  teacher?: Teacher;
+  buildTimeData: SiteData;
+  courseId: string;
 }
 
 // ─── Teal color constant ───────────────────────────────────
@@ -231,9 +230,6 @@ function ChapterDetail({ chapter, section, teacher, courseId, chapterIdx }: {
             }}>
               <div style={{ fontSize: '36px', marginBottom: '8px' }}>🎬</div>
               <div>视频文件将在后台上传后显示</div>
-              <div style={{ fontSize: '12px', marginTop: '4px' }}>
-                {chapter.background && <span style={{ color: '#888' }}>{chapter.appreciation}</span>}
-              </div>
             </div>
           )}
         </div>
@@ -293,9 +289,22 @@ function ChapterDetail({ chapter, section, teacher, courseId, chapterIdx }: {
 }
 
 // ─── Main page ────────────────────────────────────────────
-export default function CoursePage({ siteData, course, teacher }: PageProps) {
+export default function CoursePage({ buildTimeData, courseId }: PageProps) {
   const router = useRouter();
+
+  // Use client-side data (localStorage-enriched) after hydration
+  const [siteData, setSiteData] = useState<SiteData>(buildTimeData);
+
+  useEffect(() => {
+    setSiteData(readSiteData());
+  }, []);
+
   const { site } = siteData;
+  const course = siteData.courses.find(c => c.id === courseId);
+  if (!course) {
+    return <div style={{ padding: 40, textAlign: 'center', color: '#888' }}>课程未找到</div>;
+  }
+  const teacher = siteData.teachers.find(t => t.id === course.teacherId) || undefined;
 
   const chapterStr = router.query.chapter as string | undefined;
   const isChapterView = chapterStr !== undefined;
@@ -323,12 +332,6 @@ export default function CoursePage({ siteData, course, teacher }: PageProps) {
     { key: 'practice',     label: '教学曲目练习' },
   ];
 
-  // ── Sidebar items for intro view ──
-  const introCategories = [
-    { label: '舞蹈表演', href: '#' },
-    { label: '音乐学',   href: baseUrl },
-  ];
-
   return (
     <>
       <Head>
@@ -341,7 +344,6 @@ export default function CoursePage({ siteData, course, teacher }: PageProps) {
 
         {/* ── Banner + sidebar label ── */}
         <div style={{ position: 'relative', width: '100%', overflow: 'hidden' }}>
-          {/* Campus image — NO overlay */}
           <div style={{ width: '100%', height: '320px', overflow: 'hidden' }}>
             <img
               src={site.campusImage}
@@ -358,27 +360,18 @@ export default function CoursePage({ siteData, course, teacher }: PageProps) {
           </div>
 
           {/* Sidebar label — overlaps the bottom of the banner */}
-          <div
-            style={{
-              position: 'absolute',
-              bottom: 0,
-              left: 0,
-              right: 0,
-            }}
-          >
+          <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0 }}>
             <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 24px' }}>
-              <div
-                style={{
-                  width: '160px',
-                  backgroundColor: TEAL,
-                  color: '#fff',
-                  textAlign: 'center',
-                  padding: '10px 0',
-                  fontSize: '16px',
-                  fontWeight: 'bold',
-                  letterSpacing: '2px',
-                }}
-              >
+              <div style={{
+                width: '160px',
+                backgroundColor: TEAL,
+                color: '#fff',
+                textAlign: 'center',
+                padding: '10px 0',
+                fontSize: '16px',
+                fontWeight: 'bold',
+                letterSpacing: '2px',
+              }}>
                 {isChapterView ? course.name : '课程建设'}
               </div>
             </div>
@@ -392,7 +385,6 @@ export default function CoursePage({ siteData, course, teacher }: PageProps) {
             {/* ── Left sidebar ── */}
             <div style={{ width: '160px', flexShrink: 0 }}>
               {isChapterView ? (
-                /* Chapter-view sidebar */
                 <div>
                   {chapterSections.map(({ key, label }) => {
                     const isActive = section === key;
@@ -422,7 +414,6 @@ export default function CoursePage({ siteData, course, teacher }: PageProps) {
                       </button>
                     );
                   })}
-                  {/* Back to intro */}
                   <button
                     onClick={() => router.push(baseUrl)}
                     style={{
@@ -445,32 +436,13 @@ export default function CoursePage({ siteData, course, teacher }: PageProps) {
                   </button>
                 </div>
               ) : (
-                /* Intro-view sidebar */
                 <div>
-                  {introCategories.map(({ label, href }) => {
-                    const isActive = label === '音乐学';
-                    return (
-                      <div
-                        key={label}
-                        style={{
-                          padding: '12px 8px',
-                          textAlign: 'center',
-                          fontSize: isActive ? '16px' : '15px',
-                          fontWeight: isActive ? 'bold' : 'normal',
-                          color: isActive ? '#333' : '#555',
-                          background: '#fff',
-                          borderBottom: '1px solid #e5e7eb',
-                          cursor: 'pointer',
-                          letterSpacing: '2px',
-                          borderLeft: isActive ? `3px solid ${TEAL}` : '3px solid transparent',
-                        }}
-                        onMouseEnter={e => (e.currentTarget.style.color = TEAL)}
-                        onMouseLeave={e => (e.currentTarget.style.color = isActive ? '#333' : '#555')}
-                      >
-                        {label}
-                      </div>
-                    );
-                  })}
+                  <div style={{ padding: '12px 8px', textAlign: 'center', fontSize: '16px', fontWeight: 'bold', color: '#333', background: '#fff', borderBottom: '1px solid #e5e7eb', letterSpacing: '2px', borderLeft: `3px solid ${TEAL}` }}>
+                    音乐学
+                  </div>
+                  <div style={{ padding: '12px 8px', textAlign: 'center', fontSize: '15px', color: '#555', background: '#fff', borderBottom: '1px solid #e5e7eb', cursor: 'pointer', letterSpacing: '2px' }}>
+                    舞蹈表演
+                  </div>
                 </div>
               )}
             </div>
@@ -492,11 +464,14 @@ export default function CoursePage({ siteData, course, teacher }: PageProps) {
   );
 }
 
-export const getServerSideProps: GetServerSideProps = async (context) => {
+export const getStaticPaths: GetStaticPaths = async () => {
+  const data = getBuildTimeData();
+  const paths = data.courses.map(c => ({ params: { courseId: c.id } }));
+  return { paths, fallback: false };
+};
+
+export const getStaticProps: GetStaticProps<PageProps> = async (context) => {
   const { courseId } = context.params as { courseId: string };
-  const siteData = await readSiteData();
-  const course = siteData.courses.find(c => c.id === courseId);
-  if (!course) return { notFound: true };
-  const teacher = siteData.teachers.find(t => t.id === course.teacherId) ?? null;
-  return { props: { siteData, course, teacher } };
+  const buildTimeData = getBuildTimeData();
+  return { props: { buildTimeData, courseId } };
 };
